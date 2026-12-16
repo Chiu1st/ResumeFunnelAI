@@ -1,0 +1,12 @@
+video_prod/
+output/
+__pycache__/
+*.mp4
+*.wav
+*.log
+parsed_resumes.json
+results.json
+简历筛选漏斗报告.html
+面试推荐名单.csv
+.DS_Store
+Thumbs.db

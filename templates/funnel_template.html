@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ResumeFunnelAI · 智能简历筛选漏斗报告</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; min-height: 100%;
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(155deg, #e8ecff 0%, #f5f0ff 46%, #e7f6ff 100%);
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.video-mode {
+    width: 1080px; height: 1920px; overflow: hidden;
+    position: relative;
+    background: radial-gradient(circle at 22% 14%, #c7d2fe 0%, transparent 45%),
+                radial-gradient(circle at 82% 82%, #bae6fd 0%, transparent 48%),
+                linear-gradient(160deg, #e4e9ff 0%, #f3eeff 52%, #e6f4ff 100%);
+  }
+
+  /* Video-only top viral hook banner (hidden for normal desktop users!) */
+  #video-hook {
+    display: none;
+    position: absolute; left: 44px; right: 44px; top: 138px;
+    background: rgba(15, 23, 42, 0.90);
+    backdrop-filter: blur(14px);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    border-radius: 26px;
+    padding: 20px 28px;
+    text-align: center;
+    box-shadow: 0 22px 50px rgba(15, 23, 42, 0.26);
+    z-index: 20;
+  }
+  body.video-mode #video-hook { display: block; }
+  .vh-l1 {
+    font-size: 46px; font-weight: 900; color: #ffffff; letter-spacing: 0.03em; line-height: 1.24;
+  }
+  .vh-l2 {
+    font-size: 46px; font-weight: 900; color: #ffffff; letter-spacing: 0.03em; line-height: 1.26; margin-top: 2px;
+  }
+  .vh-gold { color: #fde047; }
+  .vh-green { color: #34d399; }
+
+  /* Main SaaS App Container */
+  #app-wrap {
+    max-width: 1080px; margin: 22px auto; padding: 0 18px;
+  }
+  body.video-mode #app-wrap {
+    position: absolute; left: 28px; right: 28px; top: 318px; bottom: 326px;
+    max-width: none; margin: 0; padding: 0;
+  }
+
+  #app-card {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1.5px solid rgba(129, 140, 248, 0.28);
+    border-radius: 28px;
+    box-shadow: 0 28px 70px rgba(67, 56, 202, 0.14), 0 4px 18px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    height: 100%;
+    position: relative;
+  }
+
+  /* Header */
+  .app-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 26px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.96), rgba(238,242,255,0.92));
+    border-bottom: 1px solid rgba(148, 163, 184, 0.20);
+  }
+  .hdr-left { display: flex; align-items: center; gap: 14px; }
+  .brand-dot {
+    width: 42px; height: 42px; border-radius: 13px;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed, #06b6d4);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 22px; font-weight: 900;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.34);
+  }
+  .hdr-title { font-size: 23px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 10px; }
+  .hdr-badge {
+    font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe;
+  }
+  .hdr-badge.demo { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+  .hdr-sub { font-size: 14px; color: #64748b; margin-top: 2px; font-weight: 500; }
+  .hdr-controls { display: flex; align-items: center; gap: 8px; }
+  .ctrl-btn {
+    border: 1px solid #cbd5e1; background: #fff; color: #334155;
+    padding: 7px 13px; border-radius: 10px; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .ctrl-btn:hover { border-color: #6366f1; color: #4f46e5; }
+  .ctrl-btn.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .ctrl-btn.primary {
+    background: linear-gradient(135deg, #059669, #10b981); color: #fff; border: none;
+    box-shadow: 0 6px 14px rgba(16, 185, 129, 0.28);
+  }
+
+  /* Funnel Stage */
+  #funnel-stage {
+    position: relative; width: 100%; height: 590px; flex-shrink: 0;
+    background: radial-gradient(ellipse at 50% 42%, rgba(224, 231, 255, 0.55) 0%, rgba(248, 250, 252, 0.2) 72%);
+    overflow: hidden;
+  }
+  #funnel-canvas { width: 100%; height: 100%; display: block; }
+
+  /* Live Shortlist Grid */
+  .pool-section {
+    flex: 1; display: flex; flex-direction: column;
+    padding: 16px 24px 12px;
+    background: linear-gradient(180deg, rgba(236, 253, 245, 0.42) 0%, rgba(255, 255, 255, 0.92) 100%);
+    border-top: 1px solid rgba(16, 185, 129, 0.18);
+    overflow: hidden;
+  }
+  .pool-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .pool-title {
+    font-size: 19px; font-weight: 800; color: #065f46;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .pool-title span.dot {
+    width: 11px; height: 11px; border-radius: 50%; background: #10b981;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.20);
+  }
+  .pool-meta { font-size: 15px; font-weight: 700; color: #047857; }
+
+  #shortlist-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    align-content: start;
+  }
+  .cand-tile {
+    background: #ffffff;
+    border: 1.5px solid #a7f3d0;
+    border-radius: 13px;
+    padding: 9px 12px;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.08);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .cand-tile:hover, .cand-tile.focused {
+    transform: translateY(-2px);
+    border-color: #059669;
+    box-shadow: 0 10px 22px rgba(16, 185, 129, 0.24);
+  }
+  .cand-tile.top-star {
+    background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);
+    border-color: #10b981;
+  }
+  .ct-row1 { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .ct-name { font-size: 17px; font-weight: 800; color: #0f172a; white-space: nowrap; }
+  .ct-id { font-size: 12px; color: #64748b; font-weight: 600; margin-right: 4px; }
+  .ct-score {
+    font-size: 14px; font-weight: 900; padding: 2px 7px; border-radius: 7px;
+    background: #d1fae5; color: #047857; flex-shrink: 0;
+  }
+  .ct-score.hi { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+  .ct-row2 {
+    font-size: 12.5px; color: #475569; margin-top: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cand-tile.export-slot {
+    background: linear-gradient(135deg, #059669, #10b981);
+    border: none; color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.30);
+  }
+  .cand-tile.export-slot .es-t { font-size: 16px; font-weight: 900; }
+  .cand-tile.export-slot .es-s { font-size: 12px; opacity: 0.92; margin-top: 2px; }
+  .cand-tile.placeholder-slot {
+    background: rgba(255, 255, 255, 0.45);
+    border: 1.5px dashed rgba(148, 163, 184, 0.36);
+    box-shadow: none; height: 66px; cursor: default;
+  }
+
+  /* Footer Status Bar */
+  .app-ftr {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    padding: 15px 26px;
+    background: #ffffff;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .stat-box {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 16px; border-radius: 14px; min-width: 215px;
+  }
+  .stat-box.rej { background: #fff1f2; border: 1px solid #fecdd3; }
+  .stat-box.pas { background: #ecfdf5; border: 1px solid #a7f3d0; justify-content: flex-end; }
+  .stat-lbl { font-size: 13px; color: #64748b; font-weight: 700; line-height: 1.2; }
+  .stat-num { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+  .stat-box.rej .stat-num { color: #e11d48; }
+  .stat-box.pas .stat-num { color: #059669; }
+
+  .prog-center { flex: 1; display: flex; flex-direction: column; gap: 7px; }
+  .prog-top { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; color: #334155; }
+  .prog-track {
+    width: 100%; height: 14px; border-radius: 999px;
+    background: #e2e8f0; overflow: hidden;
+  }
+  .prog-fill {
+    width: 0%; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #4f46e5, #7c3aed, #10b981);
+    box-shadow: 0 0 12px rgba(79, 70, 229, 0.45);
+  }
+
+  /* Evaluation Detail Modal */
+  #detail-modal {
+    position: absolute; inset: 0; z-index: 50;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  body.video-mode #detail-modal, body.video-mode .cand-tile { transition: none !important; }
+  #detail-modal.open { opacity: 1; pointer-events: auto; }
+  .modal-box {
+    width: 820px; max-width: 92%;
+    background: #ffffff; border-radius: 26px; padding: 30px 34px;
+    box-shadow: 0 32px 80px rgba(15, 23, 42, 0.36);
+    border: 2px solid #a7f3d0;
+  }
+  .m-hdr { display: flex; align-items: center; justify-content: space-between; padding-bottom: 18px; border-bottom: 1px solid #e2e8f0; }
+  .m-name { font-size: 32px; font-weight: 900; color: #0f172a; }
+  .m-meta { font-size: 16px; color: #475569; margin-top: 6px; font-weight: 600; }
+  .m-score-ring {
+    width: 96px; height: 96px; border-radius: 24px;
+    background: linear-gradient(135deg, #059669, #10b981);
+    color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 12px 26px rgba(16, 185, 129, 0.34);
+  }
+  .m-score-ring .big { font-size: 40px; font-weight: 900; line-height: 1; }
+  .m-score-ring .sm { font-size: 12px; font-weight: 700; opacity: 0.92; margin-top: 4px; }
+  .m-dims { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 20px 0; }
+  .m-dim { background: #f8fafc; border-radius: 14px; padding: 12px 14px; border: 1px solid #e2e8f0; }
+  .m-dim-t { font-size: 13px; color: #64748b; font-weight: 700; display: flex; justify-content: space-between; }
+  .m-dim-bar { height: 8px; border-radius: 99px; background: #e2e8f0; margin-top: 8px; overflow: hidden; }
+  .m-dim-bar > div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #4f46e5, #10b981); }
+  .m-sec { margin-top: 16px; }
+  .m-sec h4 { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 8px; }
+  .m-sec ul { padding-left: 20px; color: #1e293b; font-size: 16px; line-height: 1.7; }
+  .m-q {
+    margin-top: 18px; padding: 14px 18px; border-radius: 14px;
+    background: #eef2ff; border-left: 4px solid #4f46e5;
+    font-size: 16px; color: #1e1b4b; line-height: 1.6; font-weight: 600;
+  }
+
+  /* Crisp pointer cursor for video showcase click */
+  #sim-cursor {
+    position: absolute; left: 0; top: 0; width: 34px; height: 34px;
+    z-index: 80; pointer-events: none; display: none;
+    filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.35));
+  }
+</style>
+</head>
+<body>
+
+<div id="video-hook">
+  <div class="vh-l1">把 <span class="vh-gold">200 份简历</span> 丢给豆包工作</div>
+  <div class="vh-l2">直接筛出 <span class="vh-green">19 个</span> 能进面的人</div>
+</div>
+
+<div id="app-wrap">
+  <div id="app-card">
+    <div class="app-hdr">
+      <div class="hdr-left">
+        <div class="brand-dot">✦</div>
+        <div>
+          <div class="hdr-title">
+            AI 智能简历筛选漏斗
+            <span class="hdr-badge" id="badge-mode">豆包工作引擎</span>
+          </div>
+          <div class="hdr-sub" id="hdr-sub">岗位：高级产品经理（AI / B端SaaS） ｜ 阈值 ≥ 75 分 ｜ 共 200 份</div>
+        </div>
+      </div>
+      <div class="hdr-controls" id="hdr-controls">
+        <label style="font-size:13px;font-weight:700;color:#475569;display:flex;align-items:center;gap:6px;">
+          分数线 <input type="range" id="th-slider" min="50" max="90" value="75" style="width:74px;accent-color:#4f46e5;">
+          <span id="th-val" style="color:#4f46e5;min-width:26px;">75</span>
+        </label>
+        <button class="ctrl-btn" id="btn-replay">↻ 重播</button>
+        <button class="ctrl-btn primary" id="btn-export">↓ 导出表格</button>
+      </div>
+    </div>
+
+    <div id="funnel-stage">
+      <canvas id="funnel-canvas"></canvas>
+    </div>
+
+    <div class="pool-section">
+      <div class="pool-hdr">
+        <div class="pool-title"><span class="dot"></span>进入面试名单（≥ <span id="pool-th">75</span> 分 · 点击卡片查看评估详情）</div>
+        <div class="pool-meta" id="pool-meta">通过率 0.0% · 0 人</div>
+      </div>
+      <div id="shortlist-grid"></div>
+    </div>
+
+    <div class="app-ftr">
+      <div class="stat-box rej">
+        <div class="stat-lbl">已淘汰<br>&lt;<span class="th-txt">75</span>分</div>
+        <div class="stat-num" id="num-rej">0</div>
+      </div>
+      <div class="prog-center">
+        <div class="prog-top">
+          <span id="prog-label">⚡ AI 极速并发扫描中…</span>
+          <span id="prog-cnt">0 / 200</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+      </div>
+      <div class="stat-box pas">
+        <div class="stat-num" id="num-pas">0</div>
+        <div class="stat-lbl">通过进面<br>≥<span class="th-txt">75</span>分</div>
+      </div>
+    </div>
+
+    <div id="detail-modal">
+      <div class="modal-box" id="modal-box"></div>
+    </div>
+  </div>
+</div>
+
+<svg id="sim-cursor" viewBox="0 0 32 32">
+  <path d="M5 3 L5 26 L11.5 20.5 L16 29 L19.5 27.3 L15 18.8 L23.5 18.8 Z" fill="#0f172a" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+</svg>
+
+<script>
+const RAW_DATA = __RESUME_DATA_JSON__;
+
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const VIDEO_MODE = params.get('video') === '1';
+  if (VIDEO_MODE) {
+    document.body.classList.add('video-mode');
+    document.getElementById('hdr-controls').innerHTML =
+      '<span class="ctrl-btn active" style="pointer-events:none;">⚡ 极速并发 · 200份</span>';
+  } else if (RAW_DATA.is_demo) {
+    const bm = document.getElementById('badge-mode');
+    bm.textContent = '示例数据预览';
+    bm.classList.add('demo');
+  }
+
+  let threshold = Number(RAW_DATA.threshold || 75);
+  const cands = RAW_DATA.candidates || [];
+  const TOTAL = cands.length;
+
+  function syncLabels() {
+    document.getElementById('hdr-sub').textContent =
+      `岗位：${RAW_DATA.job_title || '目标岗位'} ｜ 阈值 ≥ ${threshold} 分 ｜ 共 ${TOTAL} 份`;
+    document.getElementById('pool-th').textContent = threshold;
+    document.querySelectorAll('.th-txt').forEach(el => el.textContent = threshold);
+    const tv = document.getElementById('th-val');
+    if (tv) tv.textContent = threshold;
+  }
+  syncLabels();
+
+  // Setup crisp HiDPI Canvas2D for funnel stage
+  const stage = document.getElementById('funnel-stage');
+  const canvas = document.getElementById('funnel-canvas');
+  const ctx = canvas.getContext('2d');
+  let CW = 1024, CH = 590, DPR = VIDEO_MODE ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas() {
+    CW = stage.clientWidth || 1024;
+    CH = stage.clientHeight || 590;
+    canvas.width = Math.round(CW * DPR);
+    canvas.height = Math.round(CH * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  // Precompute deterministic non-linear turbo waterfall spawn schedule (0.0 -> 8.85s for all 200 cards!)
+  // Cards 0..10 flow briskly & clearly so viewer immediately reads names/stamps; 11..199 accelerate into hypnotic turbo waterfall!
+  const RUN_END = 9.05;
+  const schedule = cands.map((c, i) => {
+    const u = i / Math.max(1, TOTAL - 1);
+    const tSpawn = Math.pow(u, 0.72) * (RUN_END - 0.55);
+    const life = 0.78 - 0.24 * Math.min(1, u * 1.4);
+    const tScan = tSpawn + life * 0.50;
+    const tDone = tSpawn + life;
+    // Deterministic seeded offset inside funnel mouth
+    const s = Math.sin((i + 1) * 12.9898) * 43758.5453;
+    const r1 = s - Math.floor(s);
+    const s2 = Math.sin((i + 1) * 78.233) * 19341.123;
+    const r2 = s2 - Math.floor(s2);
+    const lane = (r1 - 0.5) * 2.0; // -1..1
+    const ejectDir = (r2 > 0.32) ? 1 : -1; // mostly eject right like @子墨说AI, some left for explosive fullness!
+    return { c, i, tSpawn, tScan, tDone, life, lane, ejectDir, jitter: r2 };
+  });
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function easeOutCubic(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 3); }
+  function easeInQuad(u) { u = clamp(u, 0, 1); return u * u; }
+
+  // Shortlist grid renderer (cached by count + threshold so zero unnecessary DOM churn!)
+  const gridEl = document.getElementById('shortlist-grid');
+  let lastGridSig = '';
+  let focusedId = -1;
+
+  function updateGrid(passedList, isComplete) {
+    const sig = `${threshold}|${passedList.length}|${isComplete ? 1 : 0}|${focusedId}`;
+    if (sig === lastGridSig) return;
+    lastGridSig = sig;
+    const slots = 20;
+    let html = '';
+    const showMax = isComplete ? 19 : Math.min(19, passedList.length);
+    for (let k = 0; k < showMax; k++) {
+      const c = passedList[k];
+      const hi = c.score >= 88;
+      const foc = c.id === focusedId ? ' focused' : '';
+      html += `<div class="cand-tile${hi ? ' top-star' : ''}${foc}" data-cid="${c.id}">
+        <div class="ct-row1">
+          <div class="ct-name"><span class="ct-id">#${String(k+1).padStart(2,'0')}</span>${c.name}</div>
+          <div class="ct-score${hi ? ' hi' : ''}">${c.score}分</div>
+        </div>
+        <div class="ct-row2">${c.tag} · ${c.edu}</div>
+      </div>`;
+    }
+    if (isComplete) {
+      html += `<div class="cand-tile export-slot" id="tile-export">
+        <div class="es-t">✓ 一键导出 Excel</div>
+        <div class="es-s">共 ${passedList.length} 人面试名单</div>
+      </div>`;
+    } else {
+      for (let k = showMax; k < slots; k++) {
+        html += `<div class="cand-tile placeholder-slot"></div>`;
+      }
+    }
+    gridEl.innerHTML = html;
+    if (!VIDEO_MODE) {
+      gridEl.querySelectorAll('.cand-tile[data-cid]').forEach(el => {
+        el.onclick = () => openModalById(Number(el.dataset.cid));
+      });
+      const te = document.getElementById('tile-export');
+      if (te) te.onclick = downloadCSV;
+    }
+  }
+
+  const modalEl = document.getElementById('detail-modal');
+  const modalBox = document.getElementById('modal-box');
+  let openModalCid = -1;
+
+  function openModalById(cid) {
+    if (cid === openModalCid) return;
+    openModalCid = cid;
+    if (cid < 0) { modalEl.classList.remove('open'); return; }
+    const c = cands.find(x => x.id === cid);
+    if (!c) { modalEl.classList.remove('open'); return; }
+    const dm = c.dims || { match: c.score, exp: c.score - 2, edu: 85, potential: c.score };
+    const hiHtml = (c.highlights || []).map(h => `<li>${h}</li>`).join('');
+    modalBox.innerHTML = `
+      <div class="m-hdr">
+        <div>
+          <div class="m-name">${c.name} <span style="font-size:16px;padding:4px 12px;border-radius:999px;background:#d1fae5;color:#047857;vertical-align:middle;margin-left:8px;">✓ 强烈建议进面</span></div>
+          <div class="m-meta">${c.tag} ｜ ${c.edu} ｜ ${c.exp}经验 ｜ ${c.city} ｜ 文件：${c.file}</div>
+        </div>
+        <div class="m-score-ring"><div class="big">${c.score}</div><div class="sm">综合匹配分</div></div>
+      </div>
+      <div class="m-dims">
+        <div class="m-dim"><div class="m-dim-t"><span>岗位匹配</span><b>${dm.match}</b></div><div class="m-dim-bar"><div style="width:${dm.match}%"></div></div></div>
+        <div class="m-dim"><div class="m-dim-t"><span>项目经验</span><b>${dm.exp}</b></div><div class="m-dim-bar"><div style="width:${dm.exp}%"></div></div></div>
+        <div class="m-dim"><div class="m-dim-t"><span>学历背景</span><b>${dm.edu}</b></div><div class="m-dim-bar"><div style="width:${dm.edu}%"></div></div></div>
+        <div class="m-dim"><div class="m-dim-t"><span>成长潜力</span><b>${dm.potential}</b></div><div class="m-dim-bar"><div style="width:${dm.potential}%"></div></div></div>
+      </div>
+      <div class="m-sec"><h4>✦ AI 核心亮点提取</h4><ul>${hiHtml}</ul></div>
+      <div class="m-q">💡 <b>推荐面试追问：</b>${c.question || '请复盘一个最具代表性的核心项目。'}</div>
+    `;
+    modalEl.classList.add('open');
+  }
+  modalEl.onclick = (e) => { if (e.target === modalEl) openModalById(-1); };
+
+  function downloadCSV() {
+    const rows = [['排名','姓名','评分','结论','标签','学历','经验','城市','核心亮点','推荐面试题']];
+    const sorted = [...cands].sort((a,b) => b.score - a.score);
+    sorted.forEach((c, idx) => {
+      rows.push([idx+1, c.name, c.score, c.score >= threshold ? '通过' : '淘汰', c.tag, c.edu, c.exp, c.city, (c.highlights||[]).join('；'), c.question||'']);
+    });
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = '面试推荐名单.csv';
+    a.click();
+  }
+  const be = document.getElementById('btn-export');
+  if (be) be.onclick = downloadCSV;
+
+  function renderAt(t) {
+    ctx.clearRect(0, 0, CW, CH);
+    const midX = CW / 2;
+    const topW = CW * 0.72;
+    const neckW = CW * 0.16;
+    const scanY = CH * 0.56;
+    const topY = 26;
+    const neckTopY = CH * 0.78;
+    const botY = CH - 6;
+
+    // 1. Subtle architectural grid background inside funnel
+    ctx.strokeStyle = 'rgba(129, 140, 248, 0.09)';
+    ctx.lineWidth = 1;
+    for (let x = 40; x < CW; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CH); ctx.stroke(); }
+    for (let y = 32; y < CH; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CW, y); ctx.stroke(); }
+
+    // 2. Translucent Glowing Funnel Body
+    const fg = ctx.createLinearGradient(0, topY, 0, botY);
+    fg.addColorStop(0.0, 'rgba(129, 140, 248, 0.18)');
+    fg.addColorStop(0.56, 'rgba(99, 102, 241, 0.22)');
+    fg.addColorStop(0.82, 'rgba(16, 185, 129, 0.20)');
+    fg.addColorStop(1.0, 'rgba(16, 185, 129, 0.34)');
+    ctx.beginPath();
+    ctx.moveTo(midX - topW/2, topY);
+    ctx.lineTo(midX + topW/2, topY);
+    ctx.lineTo(midX + neckW/2, neckTopY);
+    ctx.lineTo(midX + neckW/2, botY);
+    ctx.lineTo(midX - neckW/2, botY);
+    ctx.lineTo(midX - neckW/2, neckTopY);
+    ctx.closePath();
+    ctx.fillStyle = fg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(99, 102, 241, 0.34)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Top mouth ellipse highlight
+    ctx.beginPath();
+    ctx.ellipse(midX, topY, topW/2, 16, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(165, 180, 252, 0.28)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(99, 102, 241, 0.42)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Subtle side zone labels
+    ctx.font = '700 16px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.58)';
+    ctx.textAlign = 'right';
+    ctx.fillText('✕ 低分淘汰区 →', CW - 28, scanY - 14);
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.42)';
+    ctx.textAlign = 'left';
+    ctx.fillText('← 自动淘汰', 28, scanY - 14);
+
+    // 3. Tally scanned stats & measure pulse intensity near scan line
+    let nPass = 0, nRej = 0, scanPulse = 0, passPulse = 0;
+    const passedSoFar = [];
+    const activeCards = [];
+
+    for (let i = 0; i < schedule.length; i++) {
+      const it = schedule[i];
+      const isPass = it.c.score >= threshold;
+      if (t >= it.tScan) {
+        if (isPass) { nPass++; passedSoFar.push(it.c); }
+        else nRej++;
+      }
+      const dScan = Math.abs(t - it.tScan);
+      if (dScan < 0.09) {
+        scanPulse = Math.max(scanPulse, 1 - dScan / 0.09);
+        if (isPass) passPulse = Math.max(passPulse, 1 - dScan / 0.09);
+      }
+      if (t >= it.tSpawn && t <= it.tDone) {
+        activeCards.push(it);
+      }
+    }
+
+    // 4. Glowing Horizontal Threshold Laser Scan Line
+    const scanHalfW = (topW/2) * (1 - (scanY - topY)/(neckTopY - topY)) + (neckW/2) * ((scanY - topY)/(neckTopY - topY));
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = passPulse > 0.2 ? 'rgba(16, 185, 129, 0.85)' : 'rgba(99, 102, 241, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(22, scanY); ctx.lineTo(CW - 22, scanY); ctx.stroke();
+    ctx.setLineDash([]);
+    // Laser beam glow right across funnel interior
+    const beamH = 12 + scanPulse * 18;
+    const bg = ctx.createLinearGradient(0, scanY - beamH, 0, scanY + beamH);
+    const beamCol = passPulse > 0.25 ? '16, 185, 129' : '99, 102, 241';
+    bg.addColorStop(0, `rgba(${beamCol}, 0)`);
+    bg.addColorStop(0.5, `rgba(${beamCol}, ${0.32 + scanPulse * 0.45})`);
+    bg.addColorStop(1, `rgba(${beamCol}, 0)`);
+    ctx.fillStyle = bg;
+    ctx.fillRect(midX - scanHalfW, scanY - beamH, scanHalfW * 2, beamH * 2);
+    ctx.strokeStyle = passPulse > 0.25 ? '#10b981' : '#6366f1';
+    ctx.lineWidth = 2.5 + scanPulse * 2;
+    ctx.beginPath(); ctx.moveTo(midX - scanHalfW, scanY); ctx.lineTo(midX + scanHalfW, scanY); ctx.stroke();
+    ctx.restore();
+
+    // Threshold pill centered on right edge of scan line
+    const lbl = `⚡ ≥ ${threshold} 分 AI 及格线`;
+    ctx.font = '800 15px "Microsoft YaHei", sans-serif';
+    const lw = ctx.measureText(lbl).width + 24;
+    roundRect(midX - lw/2, scanY - 38, lw, 28, 14);
+    ctx.fillStyle = passPulse > 0.25 ? '#059669' : '#4f46e5';
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.fillText(lbl, midX, scanY - 19);
+
+    // 5. Render Active Cascading Resume Cards (pass cards drawn LAST on top so green winners shine!)
+    activeCards.sort((a, b) => (a.c.score >= threshold ? 1 : 0) - (b.c.score >= threshold ? 1 : 0) || a.tSpawn - b.tSpawn);
+    for (const it of activeCards) {
+      const p = clamp((t - it.tSpawn) / it.life, 0, 1);
+      const isPass = it.c.score >= threshold;
+      let cx, cy, rot = 0, sc = 1.0, alpha = 1.0, stamped = false;
+
+      if (p < 0.50) {
+        const u = p / 0.50;
+        cy = topY - 12 + easeOutCubic(u) * (scanY - topY + 12);
+        const fHalf = (topW * 0.36) * (1 - u * 0.52);
+        cx = midX + it.lane * fHalf;
+        rot = it.lane * (1 - u) * 0.08;
+        sc = 0.78 + 0.24 * easeOutCubic(u);
+        alpha = clamp(u * 4.5, 0, 1);
+      } else {
+        stamped = true;
+        const u = (p - 0.50) / 0.50;
+        const startX = midX + it.lane * (topW * 0.36 * 0.48);
+        if (isPass) {
+          // Winner plunges straight down through the glowing funnel neck into shortlist!
+          cx = startX * (1 - easeOutCubic(u)) + midX * easeOutCubic(u);
+          cy = scanY + easeInQuad(u) * (botY - scanY + 28);
+          sc = 1.08 - 0.56 * easeInQuad(u);
+          alpha = 1.0 - clamp((u - 0.76) / 0.24, 0, 1);
+        } else {
+          // Rejected card slams red stamp & spins/rockets sideways off screen!
+          const eu = easeOutCubic(u);
+          cx = startX + it.ejectDir * (340 + it.jitter * 240) * eu;
+          cy = scanY - 42 * Math.sin(u * Math.PI) + 120 * easeInQuad(u);
+          rot = it.ejectDir * (0.18 + 0.58 * eu);
+          sc = 0.98 - 0.36 * u;
+          alpha = 1.0 - clamp((u - 0.58) / 0.42, 0, 1);
+        }
+      }
+
+      const cw = 216, ch = 84;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.scale(sc, sc);
+
+      ctx.shadowColor = stamped
+        ? (isPass ? 'rgba(16, 185, 129, 0.45)' : 'rgba(225, 29, 72, 0.30)')
+        : 'rgba(15, 23, 42, 0.14)';
+      ctx.shadowBlur = stamped ? 20 : 12;
+      ctx.shadowOffsetY = 5;
+
+      roundRect(-cw/2, -ch/2, cw, ch, 14);
+      ctx.fillStyle = stamped && isPass ? '#ecfdf5' : '#ffffff';
+      ctx.fill();
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+      ctx.lineWidth = stamped ? 2.8 : 1.5;
+      ctx.strokeStyle = stamped ? (isPass ? '#10b981' : '#f43f5e') : '#cbd5e1';
+      ctx.stroke();
+
+      // Left colored accent bar
+      roundRect(-cw/2 + 6, -ch/2 + 12, 5, ch - 24, 3);
+      ctx.fillStyle = stamped ? (isPass ? '#10b981' : '#f43f5e') : '#6366f1';
+      ctx.fill();
+
+      // Candidate name & score
+      ctx.textAlign = 'left';
+      ctx.font = '800 17px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(`#${String(it.c.id).padStart(3,'0')} ${it.c.name}`, -cw/2 + 18, -11);
+
+      ctx.font = '600 13px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText(`${it.c.tag} · ${it.c.edu}`, -cw/2 + 18, 12);
+
+      // Score pill top-right
+      const scTxt = `${it.c.score}分`;
+      ctx.font = '900 14px "Microsoft YaHei", sans-serif';
+      const sw = ctx.measureText(scTxt).width + 14;
+      roundRect(cw/2 - sw - 10, -ch/2 + 10, sw, 24, 7);
+      ctx.fillStyle = stamped ? (isPass ? '#059669' : '#e11d48') : '#eef2ff';
+      ctx.fill();
+      ctx.fillStyle = stamped ? '#ffffff' : '#4338ca';
+      ctx.textAlign = 'center';
+      ctx.fillText(scTxt, cw/2 - sw/2 - 10, -ch/2 + 27);
+
+      // Crisp stamp badge after crossing threshold line!
+      if (stamped) {
+        const stTxt = isPass ? '✓ 通过进面' : '✕ 淘汰';
+        ctx.font = '900 13px "Microsoft YaHei", sans-serif';
+        const bw = ctx.measureText(stTxt).width + 16;
+        roundRect(cw/2 - bw - 10, ch/2 - 28, bw, 22, 6);
+        ctx.fillStyle = isPass ? '#d1fae5' : '#ffe4e6';
+        ctx.fill();
+        ctx.strokeStyle = isPass ? '#10b981' : '#f43f5e';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = isPass ? '#047857' : '#be123c';
+        ctx.textAlign = 'center';
+        ctx.fillText(stTxt, cw/2 - bw/2 - 10, ch/2 - 12);
+      }
+      ctx.restore();
+    }
+
+    // 6. Update celebratory complete badge inside funnel after t >= RUN_END + 0.15s!
+    const isComplete = (nPass + nRej) >= TOTAL;
+    if (isComplete && t >= RUN_END) {
+      const cu = easeOutCubic(clamp((t - RUN_END) / 0.45, 0, 1));
+      ctx.save();
+      ctx.globalAlpha = cu;
+      ctx.translate(midX, CH * 0.34);
+      ctx.scale(0.86 + 0.14 * cu, 0.86 + 0.14 * cu);
+      roundRect(-248, -62, 496, 124, 24);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+      ctx.shadowColor = 'rgba(16, 185, 129, 0.32)';
+      ctx.shadowBlur = 32;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#10b981';
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '900 32px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#065f46';
+      ctx.fillText(`✓ 筛选完成！精选 ${nPass} 人`, 0, -6);
+      ctx.font = '700 17px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#475569';
+      ctx.fillText(`共 ${TOTAL} 份简历 · 已淘汰 ${nRej} 份 · 通过率 ${(nPass/TOTAL*100).toFixed(1)}%`, 0, 32);
+      ctx.restore();
+    }
+
+    // 7. Update DOM counters & shortlist grid
+    const done = nPass + nRej;
+    document.getElementById('num-rej').textContent = nRej;
+    document.getElementById('num-pas').textContent = nPass;
+    document.getElementById('prog-cnt').textContent = `${done} / ${TOTAL}`;
+    document.getElementById('prog-fill').style.width = `${(done / TOTAL * 100).toFixed(2)}%`;
+    document.getElementById('prog-label').textContent = isComplete ? '✓ AI 全量初筛完成 · 已生成 Excel 名单' : '⚡ AI 极速并发扫描中…';
+    const rate = done > 0 ? (nPass / done * 100).toFixed(1) : '0.0';
+    document.getElementById('pool-meta').textContent = `通过率 ${rate}% · ${nPass} 人`;
+
+    passedSoFar.sort((a, b) => b.score - a.score);
+    updateGrid(passedSoFar, isComplete);
+  }
+
+  // Deterministic hooks for 60FPS video capture
+  const simCur = document.getElementById('sim-cursor');
+  window.setVideoTime = (t) => {
+    renderAt(t);
+    if (VIDEO_MODE) {
+      if (t >= 9.35 && t < 10.15) {
+        const u = easeOutCubic((t - 9.35) / 0.68);
+        simCur.style.display = 'block';
+        simCur.style.transform = `translate(${720 - 555*u}px, ${780 + 275*u}px)`;
+        focusedId = t > 9.95 ? (cands.find(x => x.name === '林知夏')?.id ?? -1) : -1;
+        openModalById(-1);
+        modalEl.style.opacity = '0';
+      } else if (t >= 10.15 && t < 14.50) {
+        simCur.style.display = 'none';
+        const cid = cands.find(x => x.name === '林知夏')?.id ?? cands[0].id;
+        focusedId = cid;
+        openModalById(cid);
+        const mu = easeOutCubic(clamp((t - 10.15) / 0.28, 0, 1));
+        modalEl.style.opacity = mu.toFixed(3);
+        modalBox.style.transform = `scale(${(0.90 + 0.10 * mu).toFixed(3)})`;
+      } else if (t >= 20.0) {
+        focusedId = -1;
+        openModalById(-1);
+        modalEl.style.opacity = '0';
+        modalBox.style.transform = 'scale(1)';
+        simCur.style.display = 'block';
+        const u = easeOutCubic(clamp((t - 20.15) / 0.72, 0, 1));
+        simCur.style.transform = `translate(${520 + 365*u}px, ${1120 + 250*u}px)`;
+        const te = document.getElementById('tile-export');
+        if (te && t >= 20.92) {
+          te.style.boxShadow = '0 0 0 6px rgba(16, 185, 129, 0.38), 0 12px 28px rgba(16, 185, 129, 0.45)';
+          te.innerHTML = '<div class="es-t">✓ 已导出成功！</div><div class="es-s">面试推荐名单.csv (19人)</div>';
+        }
+      } else {
+        simCur.style.display = 'none';
+        focusedId = -1;
+        openModalById(-1);
+        modalEl.style.opacity = '0';
+      }
+      if (focusedId >= 0) renderAt(t);
+    }
+  };
+
+  if (VIDEO_MODE) {
+    window.setVideoTime(0);
+  } else {
+    let t0 = performance.now();
+    const sl = document.getElementById('th-slider');
+    if (sl) {
+      sl.value = threshold;
+      sl.oninput = () => {
+        threshold = Number(sl.value);
+        syncLabels();
+        lastGridSig = '';
+        renderAt((performance.now() - t0) / 1000);
+      };
+    }
+    const br = document.getElementById('btn-replay');
+    if (br) br.onclick = () => { t0 = performance.now(); lastGridSig = ''; };
+    function loop(now) {
+      renderAt((now - t0) / 1000);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
